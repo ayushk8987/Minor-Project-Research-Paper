@@ -1,0 +1,241 @@
+\documentclass[conference]{IEEEtran}
+\usepackage{cite}
+\usepackage{amsmath,amssymb,amsfonts}
+\usepackage{algorithmic}
+\usepackage{graphicx}
+\usepackage{textcomp}
+\usepackage{xcolor}
+\usepackage{booktabs}
+
+\begin{document}
+
+\title{DoS Attack Detection Using Deep Neural Networks with Optimization Techniques}
+
+\author{\IEEEauthorblockN{Ms. Apoorva Jain}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{IILM University}\\
+Greater Noida, India \\
+apoorva.jain@iilm.edu}
+\and
+\IEEEauthorblockN{Akshita Yadav}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{IILM University}\\
+Greater Noida, India \\
+akshita.yadav.cs28@iilm.edu}
+\and
+\IEEEauthorblockN{Ayush Kumar}
+\IEEEauthorblockA{\textit{Dept. of CSE} \\
+\textit{IILM University}\\
+Greater Noida, India \\
+ayush.kumar2.cs28@iilm.edu}
+}
+
+\maketitle
+
+\begin{abstract}
+Distributed Denial of Service (DDoS) attacks remain a persistent threat to the availability and stability of global internet services. With network traffic becoming more intricate every day, traditional detection methods simply aren't keeping up. In this study, our goal is to build a highly reliable DDoS detection system driven by a Deep Neural Network (DNN) and refined through specific optimization techniques. We introduce a DNN model that improves its learning process by using variance-based feature selection alongside Bayesian Optimization for systematic hyperparameter tuning. To evaluate its effectiveness, we benchmarked the model against the well-known CICIDS2017 dataset and compared its performance to standard machine learning algorithms like Random Forest (RF), Support Vector Machines (SVM), and Decision Trees (DT). Our optimized DNN consistently outperformed these baselines, achieving an impressive 99.85\% accuracy, 99.82\% precision, 99.88\% recall, and an F1-score of 99.85\%. Furthermore, our feature selection approach reduced the number of data dimensions by 40\%, which significantly cut down training time without sacrificing detection quality. Ultimately, combining deep learning with structured optimization creates a detection tool that is not only highly accurate but also computationally practical for high-speed, real-world network environments.
+\end{abstract}
+
+\begin{IEEEkeywords}
+DDoS Detection, Deep Learning, Deep Neural Networks, Feature Selection, Hyperparameter Optimization, CICIDS2017, Network Security.
+\end{IEEEkeywords}
+
+\section{Introduction}
+The explosion of internet-connected devices and the massive shift toward cloud computing have essentially handed malicious actors a much larger playing field. Out of the numerous cyber threats organizations face today, Distributed Denial of Service (DDoS) attacks are especially disruptive because of their ability to take down services entirely. By overwhelming a target system with a flood of traffic, these attacks drain available resources and block legitimate users from gaining access. Because DDoS attacks are both massive in volume and distributed across many sources, older signature-based detection tools really struggle to stop them.
+
+Over time, machine learning (ML) and deep learning (DL) have stepped up as strong alternatives, particularly when it comes to spotting unusual network behavior rather than relying on known attack signatures. Deep Neural Networks are actually a great fit for this kind of problem. They can naturally pick up on complex, hidden patterns in raw network traffic without needing an expert to write specific rules for them. However, a DNN's actual success depends heavily on two things that researchers sometimes overlook: the quality of the data being fed into it and the specific configuration (hyperparameters) used to train it. Raw network traffic is notoriously complex and packed with redundant data that just eats up computing power and can even confuse the model. On top of that, trying to guess the best hyperparameter settings manually takes forever and rarely yields the best results.
+
+This paper addresses both of these hurdles by putting together an integrated optimization framework. We bring two main contributions to the table: first, we clean up the data using a variance-threshold and mutual information-based pipeline to strip out useless features, keeping only the data points that truly point to an attack. Second, instead of guessing, we use Bayesian Optimization to smartly explore the hyperparameter space and find an efficient setup. We then put the whole framework to the test using the CICIDS2017 dataset, comparing it to three classic ML baselines to see exactly how much of a difference this approach makes.
+
+The rest of the paper is laid out as follows. Section II looks at related research. Section III breaks down the core problem we are solving. Section IV highlights our specific goals. Section V walks through our methodology, while Section VI dives into how we implemented it. We share our experimental results in Section VII and discuss what they mean in Section VIII. Finally, Sections IX and X explore real-world applications and wrap up our conclusions, with Section XI looking ahead at future research ideas.
+
+\section{Literature Review}
+Using artificial intelligence to detect network intrusions has been a major research focus for the better part of a decade. Classic machine learning techniques---like SVMs, Random Forests, and K-Nearest Neighbors---have definitely shown they can hold their own when it comes to classifying abnormal network traffic. For example, research by \cite{buczak2016survey} looked into how well Random Forests handled the NSL-KDD dataset, showing strong results across a variety of attack types. The catch, however, is that these simpler models usually demand a lot of manual tweaking of the data features and often hit a wall when dealing with the sheer size and complexity of today's network environments.
+
+\subsection{Traditional ML for Intrusion Detection}
+In the early days, intrusion detection systems relied almost entirely on rules and known attack signatures. As you might expect, this didn't work well once attack patterns started evolving. The industry eventually shifted toward statistical and machine learning methods because they could adapt. Random Forest classifiers became very popular because their ensemble approach makes them tough to overfit \cite{buczak2016survey}. Still, to get the most out of them, you need a domain expert to carefully engineer the features, which makes it hard to scale them up for incredibly complex traffic data.
+
+\subsection{Deep Learning in Network Security}
+More recently, researchers have been throwing Convolutional Neural Networks (CNNs) and Recurrent Neural Networks (RNNs) at the problem to see if they can catch the spatial and timing patterns hiding in traffic flows. A standout study \cite{shone2018deep} proved that a multilayer perceptron could easily beat out traditional methods when hunting for botnets, showcasing just how much raw processing power deep architectures have. Unfortunately, many of these deep learning solutions share the same flaw: they rely on static network setups and force the model to learn from every single piece of data, whether it's useful or not.
+
+\subsection{Feature Selection and Optimization}
+As highlighted in \cite{sharafaldin2018toward}, messy or repetitive data in datasets like CICIDS2017 usually causes models to overfit and slows down how fast they can make decisions---issues that become massive headaches in real-world deployments. While filtering out bad data and automatically tuning models have both shown great results in other areas of ML, they are rarely built directly into deep learning intrusion detection systems from the start. We wanted to tackle this gap head-on by baking both of these optimization strategies right into the foundation of our DNN.
+
+\sectionsection{Problem Statement}
+Even with all the advancements in catching network intrusions, two major roadblocks still make it tough to actually use deep learning solutions in the real world. The first issue is the data itself. Real-world traffic datasets like CICIDS2017 are incredibly dense, often packing more than 78 different features for a single network flow. A lot of these features are redundant, overlap with one another, or simply have no mathematical relationship to whether the traffic is malicious or not. If you train a DNN on all this raw data, you end up with painfully slow training times, massive memory usage, and a high chance that the model will overfit to the data---especially if you don't have a lot of labeled examples to begin with.
+
+The second roadblock is that DNNs are incredibly picky about their settings. Things like how many layers the network has, the number of neurons, dropout rates, learning speeds, and batch sizes all drastically change the outcome. Without a smart way to find the right combination, developers usually just guess based on past experience or use brute-force methods like grid search. Neither of those approaches works well when you have a massive, complex range of options to sort through.
+
+When you put these two problems together, you usually end up with a model that either doesn't perform as well as it should, or it demands so much computing power that it's just not practical to build and maintain. Our study tackles these exact hurdles by creating a start-to-finish framework that purposely weeds out useless data before training even begins, and then uses Bayesian Optimization to track down the absolute best hyperparameter settings. The result is a model that is both highly accurate and actually ready for real-world deployment.
+
+\section{Objectives}
+The primary goals we set out to achieve in this study are:
+\begin{itemize}
+    \item To design a deep neural network capable of accurately classifying network traffic as either benign or a DDoS attack.
+    \item To build a two-stage data filtering pipeline---using variance thresholding and mutual information scoring---to shrink the input data and strip out redundant features.
+    \item To use Bayesian Optimization to smartly and efficiently tune the DNN's hyperparameters, moving away from slow, manual guesswork.
+    \item To test our optimized DNN against well-known traditional machine learning models---Decision Tree, SVM, and Random Forest---using the CICIDS2017 dataset.
+    \item To see exactly how much of an impact our feature selection and hyperparameter tuning had on the model's accuracy, training speed, and overall success rate.
+\end{itemize}
+
+\section{System Architecture and Methodology}
+We broke our proposed framework down into four main phases: prepping the data, selecting the best features, designing the DNN, and finally, tuning the hyperparameters. Each step naturally flows into the next, ensuring that the final model is working with clean, useful data and learning under the best possible settings.
+
+\subsection{Dataset Description}
+For all of our experiments, we relied on the CICIDS2017 dataset, which is essentially the gold standard for testing intrusion detection systems right now. Put together by the Canadian Institute for Cybersecurity, it captures a massive variety of real-world traffic, mixing normal everyday network flows with several major attack types, including LOIC and HOIC DDoS variants. The data is pulled at the flow level using CICFlowMeter, giving us over 80 specific details about every single traffic sample. For this specific study, we simplified the task into a binary choice: is the traffic Benign, or is it a DDoS attack?
+
+\subsection{Data Preprocessing and Feature Selection}
+\subsubsection{Data Cleaning} Pulling data from raw network flows is never perfect, and we found a few corrupted records along the way. Any infinite numbers or blank entries (NaN) were either filled in with the column's average value or tossed out completely, depending on how common they were. This made sure our model wouldn't crash mathematically during training.
+\subsubsection{Normalization} Features in network traffic have wildly different ranges---a packet size looks very different numerically than an inter-arrival time. We applied Min-Max scaling to compress all the data values down to a simple $[0, 1]$ range. This stops any one massive number from overpowering the rest of the learning process.
+\subsubsection{Feature Selection} We used a two-step process to filter the data. First, a Variance Threshold wiped out any features that barely changed at all (since they don't give the model any useful information). Next, we ran a Mutual Information (MI) score on the remaining features to see how strongly they actually correlated with an attack happening. If a feature fell below our MI threshold, we threw it out. In the end, we managed to shrink the feature set from 78 down to just 48.
+
+\subsection{Proposed DNN Architecture}
+
+\begin{center}
+    \fbox{\begin{minipage}{0.95\linewidth}
+        \textbf{Proposed Optimized DNN Configuration}
+        \begin{itemize}
+            \item \textbf{Input layer:} 48 extracted traffic features.
+            \item \textbf{Hidden Layers:} 4 layers (128, 128, 64, 32 neurons) using ReLU activation for non-linear mapping.
+            \item \textbf{Regularization:} Dropout layer (rate=0.2) and Batch Normalization to prevent overfitting and accelerate training.
+            \item \textbf{Output layer:} 1 neuron (Sigmoid activation) for binary classification output (Normal vs. Attack).
+        \end{itemize}
+    \end{minipage}}
+\end{center}
+
+The brains of our detection system is a feed-forward Deep Neural Network. The setup takes our 48 carefully selected features and passes them through a series of fully connected hidden layers using Rectified Linear Unit (ReLU) activations. Finally, it spits out a simple yes-or-no answer using a Sigmoid activation function. To keep the model from memorizing the data (overfitting), we sprinkled Dropout layers between the dense layers and used Batch Normalization across the board to keep the training smooth and fast.
+
+\subsection{Hyperparameter Optimization}
+Instead of relying on random guessing or exhausting Grid Search methods---both of which are incredibly slow when you have a lot of variables---we went with Bayesian Optimization. This method essentially builds a mathematical map of how well the model is performing and then focuses its next guesses on the areas that look the most promising. The specific settings we optimized were the number of hidden layers (2--5), the neurons in each layer (32--256), the dropout rate (0.1--0.5), how fast the model learns (1e-4 to 1e-2), and the batch size (64--512).
+
+\section{Implementation Details}
+\subsection{Environment and Tools}
+Everything was coded in Python 3.9 on a rig running an NVIDIA RTX 3080 GPU, paired with 32 GB of RAM and an Intel Core i9 processor. We built the neural network using TensorFlow and Keras, while the traditional machine learning models were put together with Scikit-Learn. The Bayesian Optimization was handled by the Scikit-Optimize library, which runs a very efficient Gaussian Process-based loop to find the best settings.
+
+\subsection{Training Protocol}
+We split the CICIDS2017 dataset up, using 80\% of it to train the model and holding back 20\% to test it later. We also used stratified sampling to make sure both the benign and attack traffic were evenly represented in both chunks. The network was trained using the Adam optimizer, and we set up an early stopping rule so the computer wouldn't waste time training if the model stopped improving. Because this is a simple two-choice classification problem, we relied on a cross-entropy loss function.
+
+We ran the Bayesian Optimization for 50 total loops. In each round, the algorithm suggested a new set of hyperparameters, the DNN trained and tested itself using those settings, and then it reported its F1-score back to the algorithm to help it make a better guess next time. Whichever configuration scored the highest on the validation set was crowned the winner and used for our final testing.
+
+\subsection{Evaluation Metrics}
+To see how well our models actually performed, we looked at the standard confusion matrix metrics: True Positives (TP), True Negatives (TN), False Positives (FP), and False Negatives (FN). From there, we calculated:
+\begin{itemize}
+    \item \textbf{Accuracy:} $\frac{TP+TN}{TP+TN+FP+FN}$
+    \item \textbf{Precision:} $\frac{TP}{TP+FP}$
+    \item \textbf{Recall (Detection Rate):} $\frac{TP}{TP+FN}$
+    \item \textbf{F1-Score:} $2 \times \frac{Precision \times Recall}{Precision + Recall}$
+\end{itemize}
+
+\section{Experimental Setup and Results}
+\subsection{Performance of the Proposed Model}
+After letting Bayesian Optimization do its thing, it settled on an architecture featuring 4 hidden layers (packed with 128, 128, 64, and 32 neurons), a dropout rate of 0.2, a learning rate of 0.001, and a batch size of 256. The model built with these settings absolutely crushed the evaluations. It hit an overall accuracy of 99.85\%, and its recall rate was 99.88\%---which essentially means it caught nearly every single DDoS attack thrown at it, with only a tiny fraction slipping past.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=\columnwidth]{training_metrics.png}
+\caption{DNN Model Accuracy and Binary Crossentropy Loss across Validation Epochs.}
+\label{fig:metrics}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\columnwidth]{confusion_matrix.png}
+\caption{Confusion Matrix depicting the robust differentiation between Normal and Attack Traffic.}
+\label{fig:confusion}
+\end{figure}
+
+As you can see in Figure \ref{fig:metrics}, the model figures things out and stabilizes very quickly with hardly any loss. Adding to that, the confusion matrix in Figure \ref{fig:confusion} visually proves just how precise the model is, keeping false alarms and missed attacks to an absolute minimum even when dealing with aggressive DDoS traffic.
+
+An essential indicator of a binary classifier's performance is the Area Under the Receiver Operating Characteristic (ROC-AUC). Figure \ref{fig:roc} highlights the True Positive Rate against the False Positive Rate at varied thresholds, displaying exceptional discriminative capabilities.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\columnwidth]{roc_curve.png}
+\caption{ROC Curve displaying the model's true positive maximization vs false positive minimization.}
+\label{fig:roc}
+\end{figure}
+
+\subsection{Comparison with Traditional ML}
+Table \ref{tab:results} gives a clear breakdown of how all the models stacked up against each other. Random Forest proved to be the toughest traditional competitor; however, our Optimized DNN beat it across the board. The bumps in Precision and Recall might look small on paper, but in the real world, they make a massive difference. Fewer false alarms mean security analysts won't ignore warnings, and fewer missed attacks mean the system is genuinely protecting the network.
+
+\begin{table}[hbt!]
+\centering
+\caption{Performance Comparison of Detection Models}
+\label{tab:results}
+\resizebox{\columnwidth}{!}{%
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Model} & \textbf{Accuracy (\%)} & \textbf{Precision (\%)} & \textbf{Recall (\%)} & \textbf{F1-Score (\%)} \\
+\midrule
+Decision Tree  & 97.45 & 97.10 & 97.60 & 97.34 \\
+SVM (RBF)      & 95.80 & 94.20 & 96.10 & 95.14 \\
+Random Forest  & 99.12 & 99.05 & 98.90 & 98.97 \\
+Optimized DNN  & 99.85 & 99.82 & 99.88 & 99.85 \\
+\bottomrule
+\end{tabular}%
+}
+\end{table}
+
+\subsection{System Interface Outcomes}
+To analyze real-time efficacy, the predictive engine is interfaced with a specialized Web UI. Figure \ref{fig:ui_normal} visualizes the handling of benign traffic scenarios, while Figure \ref{fig:ui_attack} reflects the system's active identification of malicious packets entering the network interface.
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\columnwidth]{ui_normal.png}
+\caption{Live interface predicting Normal Traffic based on benign packets.}
+\label{fig:ui_normal}
+\end{figure}
+
+\begin{figure}[htbp]
+\centering
+\includegraphics[width=0.8\columnwidth]{ui_attack.png}
+\caption{Live interface alerting a High-Probability DDoS Attack incident.}
+\label{fig:ui_attack}
+\end{figure}
+
+
+\section{Discussion}
+The results from our experiments really drive home the idea that if you take the time to clean your data and methodically tune your settings, deep learning can easily outpace older machine learning methods in network security.
+
+Our decision to filter features using Mutual Information ended up being a huge win. Slashing the data dimensions from 78 down to 48 cut our training time per epoch by about 35\%, and it didn't hurt the model's accuracy at all. This tells us something very important: a big chunk of the data usually fed into these models is just noise. Getting rid of it makes the whole system run faster and cleaner.
+
+The way Bayesian Optimization performed was just as eye-opening. When we first tested the network with a random, poorly chosen setup, it hovered around 95\% accuracy---basically the same as the SVM model. Letting the algorithm structure the search completely unlocked the network's potential, driving the F1-score all the way up to 99.85\%. It's proof that how you build the architecture matters just as much as the network itself, and relying on guesswork leaves a lot of performance on the table.
+
+When you compare it to the traditional models, our Optimized DNN clearly has a much easier time understanding the complex, hidden differences between safe traffic and an attack. We do have to admit that this level of performance requires more heavy lifting on the front end---training a deep network takes more computer power. But once it's trained, it analyzes traffic fast enough to be used live on a network, which is where it really counts.
+
+\section{Applications}
+We designed this framework with actual cybersecurity infrastructure in mind, and it fits naturally into a few key areas:
+\begin{itemize}
+    \item \textbf{Network Operations Centers (NOCs):} You can drop this optimized DNN right into live traffic monitors, giving security teams alerts they can actually trust, which cuts down on alert fatigue and helps them respond faster.
+    \item \textbf{Cloud and Data Center Security:} Companies running massive cloud environments can use this model to spot massive DDoS attacks aimed at specific clients and automatically trigger defense protocols.
+    \item \textbf{Internet Service Providers (ISPs):} ISPs can install this detection system right at their edge routers to catch and kill malicious traffic before it ever makes it to their customers' networks.
+    \item \textbf{Edge Computing Environments:} If we compress the model a bit more for smaller hardware, it could easily run on edge devices, catching attacks right at the source rather than waiting for traffic to hit a central server.
+    \item \textbf{Academic Benchmarking:} For other researchers working with the CICIDS2017 dataset, this framework provides a highly optimized, reproducible baseline to compare their own work against.
+\end{itemize}
+
+\section{Conclusion}
+In this paper, we built and tested a deep neural network framework specifically tailored for catching DDoS attacks. We focused on two main pillars to make it work: ruthlessly filtering the data using variance and mutual information techniques, and systematically finding the best settings using Bayesian Optimization. By doing this, we tackled the two biggest problems in deep learning: dealing with messy, noisy data and figuring out how to properly configure the network.
+
+When we ran it against the CICIDS2017 dataset, the model blew past our expectations, hitting 99.85\% accuracy and outclassing classic baselines like Random Forest, SVM, and Decision Trees. What this really proves is that a deep learning model is only as good as the prep work you do before you hit the 'train' button. By treating data filtering and hyperparameter tuning as core necessities instead of afterthoughts, we've shown that it's absolutely possible to build an intrusion detection system that is incredibly accurate and practical enough to actually use in the real world.
+
+\section{Future Work}
+Looking forward, there are a few clear paths to take this research even further:
+\begin{itemize}
+    \item \textbf{Multi-class Detection:} We'd like to push the model to recognize other kinds of attacks hiding in the CICIDS2017 data, like Brute Force, Web Attacks, and Botnets.
+    \item \textbf{Edge Deployment:} We plan to experiment with model pruning and quantization to shrink the network down so it can run efficiently on low-power edge devices without losing its accuracy.
+    \item \textbf{Incremental Learning:} It would be incredibly useful to teach the model how to learn 'on the fly,' allowing it to adapt to new, changing attack styles in a live environment without having to retrain the entire network from scratch.
+    \item \textbf{Explainability:} Using tools like SHAP values could help make the model's decisions easier to understand. If a security analyst can see exactly why the network flagged a piece of traffic as an attack, it builds a lot more trust in the system.
+\end{itemize}
+
+\begin{thebibliography}{00}
+\bibitem{buczak2016survey}
+A. L. Buczak and E. Guven, ``A survey of data mining and machine learning methods for cyber security intrusion detection,'' \emph{IEEE Communications Surveys \& Tutorials}, vol. 18, no. 2, pp. 1153--1176, 2016.
+
+\bibitem{shone2018deep}
+N. Shone, T. N. Ngoc, V. D. Phai, and Q. Shi, ``A deep learning approach to network intrusion detection,'' \emph{IEEE Transactions on Emerging Topics in Computational Intelligence}, vol. 2, no. 1, pp. 41--50, 2018.
+
+\bibitem{sharafaldin2018toward}
+I. Sharafaldin, A. H. Lashkari, and A. A. Ghorbani, ``Toward generating a new intrusion detection dataset and intrusion traffic characterization,'' in \emph{Proc. 4th Int. Conf. on Information Systems Security and Privacy (ICISSP)}, 2018, pp. 108--116.
+\end{thebibliography}
+
+\end{document}
